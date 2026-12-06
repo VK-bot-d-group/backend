@@ -1,1 +1,90 @@
-# backend
+# VK Bot — Backend
+
+Чат-бот поддержки ВКонтакте для АНБО «Д.груп».
+
+## Технологический стек
+
+- Python 3.12
+- Django 5.2.20 LTS
+- SQLite (локальная разработка)
+- python-dotenv
+
+## Локальный запуск
+
+### 1. Клонирование репозитория
+
+```bash
+git clone https://github.com/VK-bot-d-group/backend.git
+cd backend
+git switch dev
+```
+
+### 2. Создание виртуального окружения
+
+```bash
+python -m venv .venv
+```
+
+Активация в Windows (Git Bash):
+
+```bash
+source .venv/Scripts/activate
+```
+
+Активация в Linux / macOS:
+
+```bash
+source .venv/bin/activate
+```
+
+### 3. Установка зависимостей
+
+```bash
+pip install -r requirements.txt
+```
+
+### 4. Настройка окружения
+
+```bash
+cp .env.example .env
+```
+
+Сгенерируйте секретный ключ:
+
+```bash
+python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
+```
+
+Укажите полученный ключ в переменной `SECRET_KEY` файла `.env`, заключив его в одинарные кавычки.
+
+### 5. Применение миграций
+
+```bash
+python manage.py migrate
+```
+
+### 6. Запуск сервера
+
+```bash
+python manage.py runserver
+```
+
+- Приложение: http://127.0.0.1:8000/
+- Административная панель: http://127.0.0.1:8000/admin/
+
+### 7. Запуск тестов
+
+```bash
+python manage.py test
+```
+
+## Работа с Git
+
+- Основная рабочая ветка — `dev`.
+- Новая функциональность — `feature/`.
+- Исправления — `fix/`.
+- Документация — `docs/`.
+- В названии ветки указывается номер задачи.
+- Перед созданием Pull Request необходимо влить актуальные изменения `dev` в свою рабочую ветку.
+- Pull Request создаётся в ветку `dev`.
+- Для слияния необходимы два одобрения коллег.
