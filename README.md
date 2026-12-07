@@ -8,6 +8,7 @@
 - Django 5.2.20 LTS
 - SQLite (локальная разработка)
 - python-dotenv
+- ruff + pre-commit (качество кода)
 
 ## Локальный запуск
 
@@ -39,9 +40,19 @@ source .venv/bin/activate
 
 ### 3. Установка зависимостей
 
+Для запуска проекта достаточно основного файла зависимостей:
+
 ```bash
 pip install -r requirements.txt
 ```
+
+Для разработки нужно установить requirements-dev.txt с дополнительными инструментами разработки — линтером Ruff и pre-commit:
+
+```bash
+pip install -r requirements-dev.txt
+```
+
+requirements-dev.txt используется локально и в CI; на продакшн не устанавливается — там достаточно `requirements.txt`.
 
 ### 4. Настройка окружения
 
@@ -78,6 +89,20 @@ python manage.py runserver
 python manage.py test
 ```
 
+## Линтинг
+
+Стиль кода проверяется Ruff (конфигурация в `pyproject.toml`; папки
+`migrations/` и `.venv/` исключены). Хуки pre-commit запускаются автоматически
+перед каждым коммитом.
+
+Полезные команды:
+
+```bash
+ruff check .                 # прогнать линтер по проекту
+ruff check . --fix           # прогнать с автоисправлением
+pre-commit run --all-files   # прогнать все хуки по всем файлам
+```
+
 ## Работа с Git
 
 - Основная рабочая ветка — `dev`.
@@ -88,3 +113,12 @@ python manage.py test
 - Перед созданием Pull Request необходимо влить актуальные изменения `dev` в свою рабочую ветку.
 - Pull Request создаётся в ветку `dev`.
 - Для слияния необходимы два одобрения коллег.
+
+### 8. Настройка линтера и pre-commit
+
+```bash
+pre-commit install
+```
+
+Файл requirements-dev.txt подключает основной requirements.txt и добавляет инструменты разработки: Ruff (линтер) и pre-commit.
+Команда pre-commit install выполняется один раз после клонирования — без неё хуки не активируются и коммиты проходят без проверок.
