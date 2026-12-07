@@ -133,3 +133,6 @@ STATIC_URL = "static/"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 AUTH_USER_MODEL = "users.User"
+
+VK_CONFIRMATION_CODE = os.getenv('VK_CONFIRMATION_CODE', 'test_confirmation')
+VK_SECRET_KEY = os.getenv('VK_SECRET_KEY', '')
