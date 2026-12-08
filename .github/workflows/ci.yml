@@ -8,9 +8,11 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out code
+        uses: actions/checkout@v4
 
-      - uses: actions/setup-python@v5
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
@@ -31,7 +33,13 @@ jobs:
       - name: Run ruff
         run: ruff check .
 
+      - name: Check migrations
+        env:
+          SECRET_KEY: ci-dummy-secret-key-not-for-production
+        run: python manage.py makemigrations --check --dry-run
+
       - name: Run tests
         env:
           SECRET_KEY: ci-dummy-secret-key-not-for-production
+          VK_CONFIRMATION_CODE: test_confirmation
         run: python manage.py test
