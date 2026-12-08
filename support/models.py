@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
@@ -7,6 +8,7 @@ RATING_VALIDATORS = [
     MinValueValidator(1),
     MaxValueValidator(5),
 ]
+SLICE_OUTPUT_STR_METHOD = 20
 
 
 class Client(models.Model):
@@ -21,6 +23,10 @@ class Client(models.Model):
     class Meta:
         verbose_name = 'Клиент'
         verbose_name_plural = 'Клиенты'
+        ordering = ('nickname',)
+
+    def __str__(self):
+        return self.nickname[:SLICE_OUTPUT_STR_METHOD]
 
 
 class Ticket(models.Model):
@@ -65,6 +71,46 @@ class Ticket(models.Model):
     class Meta:
         verbose_name = 'Обращение'
         verbose_name_plural = 'Обращения'
+        ordering = ('-created_at',)
+        indexes = [
+            models.Index(
+                fields=['status', '-created_at'],
+                name='ticket_status_created_idx'
+            ),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(rating__isnull=True)
+                    | (
+                        models.Q(rating__gte=1)
+                        & models.Q(rating__lte=5)
+                    )
+                ),
+                name='ticket_rating_between_1_5',
+                violation_error_message='Оценка должна быть в пределах от 1 до 5'
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(rating__isnull=True)
+                    | models.Q(status='closed')
+                ),
+                name='ticket_rating_only_when_closed',
+                violation_error_message=(
+                    'Оценку можно поставить только закрытому обращению'
+                ),
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+        if self.rating is not None and self.status != self.Status.CLOSED:
+            raise ValidationError({
+                'rating': 'Оценку можно поставить только закрытому обращению.'
+            })
+
+    def __str__(self):
+        return f'Обращение #{self.pk} ({self.client})'
 
 
 class Message(models.Model):
@@ -95,3 +141,7 @@ class Message(models.Model):
     class Meta:
         verbose_name = 'Сообщение'
         verbose_name_plural = 'Сообщения'
+        ordering = ('created_at',)
+
+    def __str__(self):
+        return self.text[:SLICE_OUTPUT_STR_METHOD]
