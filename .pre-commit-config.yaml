@@ -14,3 +14,4 @@ repos:
     hooks:
       - id: ruff-check
         args: [--fix]
+      - id: ruff-format
