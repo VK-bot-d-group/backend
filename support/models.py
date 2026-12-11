@@ -3,7 +3,6 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
-
 RATING_VALIDATORS = [
     MinValueValidator(1),
     MaxValueValidator(5),
@@ -13,12 +12,10 @@ SLICE_OUTPUT_STR_METHOD = 20
 
 class Client(models.Model):
     """Клиент, взаимодействующий с поддержкой через VK."""
+
     vk_id = models.BigIntegerField(unique=True, verbose_name='ID пользователя')
     nickname = models.CharField(max_length=128, verbose_name='Никнейм')
-    created_at = models.DateTimeField(
-        auto_now_add=True,
-        verbose_name='Дата создания'
-    )
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name='Дата создания')
 
     class Meta:
         verbose_name = 'Клиент'
@@ -31,11 +28,9 @@ class Client(models.Model):
 
 class Ticket(models.Model):
     """Обращение клиента в службу поддержки."""
+
     client = models.ForeignKey(
-        Client,
-        on_delete=models.CASCADE,
-        related_name='tickets',
-        verbose_name='Клиент'
+        Client, on_delete=models.CASCADE, related_name='tickets', verbose_name='Клиент'
     )
     operator = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -43,13 +38,10 @@ class Ticket(models.Model):
         null=True,
         blank=True,
         related_name='assigned_tickets',
-        verbose_name='Оператор'
+        verbose_name='Оператор',
     )
     rating = models.PositiveSmallIntegerField(
-        null=True,
-        blank=True,
-        validators=RATING_VALIDATORS,
-        verbose_name='Оценка'
+        null=True, blank=True, validators=RATING_VALIDATORS, verbose_name='Оценка'
     )
 
     class Status(models.TextChoices):
@@ -61,11 +53,10 @@ class Ticket(models.Model):
         max_length=20,
         choices=Status.choices,
         default=Status.OPEN,
-        verbose_name='Статус'
+        verbose_name='Статус',
     )
     created_at = models.DateTimeField(
-        auto_now_add=True,
-        verbose_name='Дата создания обращения'
+        auto_now_add=True, verbose_name='Дата создания обращения'
     )
 
     class Meta:
@@ -74,27 +65,20 @@ class Ticket(models.Model):
         ordering = ('-created_at',)
         indexes = [
             models.Index(
-                fields=['status', '-created_at'],
-                name='ticket_status_created_idx'
+                fields=['status', '-created_at'], name='ticket_status_created_idx'
             ),
         ]
         constraints = [
             models.CheckConstraint(
                 condition=(
                     models.Q(rating__isnull=True)
-                    | (
-                        models.Q(rating__gte=1)
-                        & models.Q(rating__lte=5)
-                    )
+                    | (models.Q(rating__gte=1) & models.Q(rating__lte=5))
                 ),
                 name='ticket_rating_between_1_5',
-                violation_error_message='Оценка должна быть в пределах от 1 до 5'
+                violation_error_message='Оценка должна быть в пределах от 1 до 5',
             ),
             models.CheckConstraint(
-                condition=(
-                    models.Q(rating__isnull=True)
-                    | models.Q(status='closed')
-                ),
+                condition=(models.Q(rating__isnull=True) | models.Q(status='closed')),
                 name='ticket_rating_only_when_closed',
                 violation_error_message=(
                     'Оценку можно поставить только закрытому обращению'
@@ -105,9 +89,9 @@ class Ticket(models.Model):
     def clean(self):
         super().clean()
         if self.rating is not None and self.status != self.Status.CLOSED:
-            raise ValidationError({
-                'rating': 'Оценку можно поставить только закрытому обращению.'
-            })
+            raise ValidationError(
+                {'rating': 'Оценку можно поставить только закрытому обращению.'}
+            )
 
     def __str__(self):
         return f'Обращение #{self.pk} ({self.client})'
@@ -115,27 +99,20 @@ class Ticket(models.Model):
 
 class Message(models.Model):
     """Сообщение клиента или оператора внутри обращения."""
+
     ticket = models.ForeignKey(
         Ticket,
         on_delete=models.CASCADE,
         related_name='messages',
-        verbose_name='Обращение'
+        verbose_name='Обращение',
     )
     text = models.TextField(verbose_name='Текст сообщения')
-    is_from_operator = models.BooleanField(
-        default=False,
-        verbose_name='От оператора'
-    )
+    is_from_operator = models.BooleanField(default=False, verbose_name='От оператора')
     vk_event_id = models.CharField(
-        max_length=255,
-        unique=True,
-        null=True,
-        blank=True,
-        verbose_name='ID события VK'
+        max_length=255, unique=True, null=True, blank=True, verbose_name='ID события VK'
     )
     created_at = models.DateTimeField(
-        auto_now_add=True,
-        verbose_name='Дата отправки сообщения'
+        auto_now_add=True, verbose_name='Дата отправки сообщения'
     )
 
     class Meta:
