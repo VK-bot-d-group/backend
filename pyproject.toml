@@ -15,4 +15,4 @@ select = ["E", "W", "F", "I"]
 known-first-party = ["config", "users", "support"]
 
 [tool.ruff.format]
-quote-style = "double"
+quote-style = "single"
