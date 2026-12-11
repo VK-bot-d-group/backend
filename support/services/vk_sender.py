@@ -12,9 +12,9 @@ logger = logging.getLogger(__name__)
 
 def get_default_vk_api():
     """Возвращает клиент VK API при наличии токена сообщества."""
-    token = getattr(settings, "VK_GROUP_TOKEN", None)
+    token = getattr(settings, 'VK_GROUP_TOKEN', None)
     if not token:
-        logger.warning("VK_GROUP_TOKEN is not set.")
+        logger.warning('VK_GROUP_TOKEN is not set.')
         return None
 
     return _get_cached_vk_api(token)
@@ -40,22 +40,22 @@ class VKBotService:
             return False
 
         params = {
-            "user_id": user_id,
-            "message": text,
-            "random_id": get_random_id(),
+            'user_id': user_id,
+            'message': text,
+            'random_id': get_random_id(),
         }
 
         if keyboard is not None:
-            params["keyboard"] = keyboard
+            params['keyboard'] = keyboard
 
         try:
             self.api.messages.send(**params)
         except ApiError as error:
-            logger.error("VK API error: code=%s", error.code)
+            logger.error('VK API error: code=%s', error.code)
         except ApiHttpError as error:
-            logger.error("VK API HTTP error: status=%s", error.response.status_code)
+            logger.error('VK API HTTP error: status=%s', error.response.status_code)
         except RequestException as error:
-            logger.error("VK API request failed: %s", type(error).__name__)
+            logger.error('VK API request failed: %s', type(error).__name__)
         else:
             return True
 
