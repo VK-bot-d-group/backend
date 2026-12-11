@@ -11,7 +11,7 @@ logger = logging.getLogger(__name__)
 
 
 def get_default_vk_api():
-    """Return the default VK API client if a group token is configured."""
+    """Возвращает клиент VK API при наличии токена сообщества."""
     token = getattr(settings, "VK_GROUP_TOKEN", None)
     if not token:
         logger.warning("VK_GROUP_TOKEN is not set.")
@@ -22,20 +22,20 @@ def get_default_vk_api():
 
 @lru_cache(maxsize=1)
 def _get_cached_vk_api(token):
-    """Create and cache a VK API client for the given token."""
+    """Создаёт и кеширует клиент VK API для указанного токена."""
     session = vk_api.VkApi(token=token)
     return session.get_api()
 
 
 class VKBotService:
-    """Send messages through the VK API."""
+    """Сервис отправки сообщений через VK API."""
 
     def __init__(self, api=None):
-        """Use the supplied API client or resolve the default client."""
+        """Использует переданный API-клиент или получает клиент по умолчанию."""
         self.api = api if api is not None else get_default_vk_api()
 
     def send_vk_message(self, user_id, text, keyboard=None):
-        """Send text with an optional JSON keyboard and report success."""
+        """Отправляет сообщение с необязательной JSON-клавиатурой и возвращает результат отправки."""
         if self.api is None:
             return False
 
