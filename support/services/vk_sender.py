@@ -35,7 +35,7 @@ class VKBotService:
         self.api = api if api is not None else get_default_vk_api()
 
     def send_vk_message(self, user_id, text, keyboard=None):
-        """Отправляет сообщение с необязательной JSON-клавиатурой и возвращает результат отправки."""
+        """Отправляет сообщение и возвращает результат отправки."""
         if self.api is None:
             return False
 

@@ -57,7 +57,9 @@ class VKBotServiceTest(SimpleTestCase):
         with self.assertLogs('support.services.vk_sender', level='ERROR') as logs:
             self.assertFalse(self.service.send_vk_message(123, 'Private message'))
 
-        self.assertEqual([record.getMessage() for record in logs.records], [expected_log])
+        self.assertEqual(
+            [record.getMessage() for record in logs.records], [expected_log]
+        )
         self.assertIsNone(logs.records[0].exc_info)
         self.mock_api.messages.send.assert_called_once()
 
