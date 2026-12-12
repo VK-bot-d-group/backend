@@ -10,13 +10,13 @@ def get_main_keyboard(is_anonymous: bool = True) -> str:
     """
     keyboard = VkKeyboard(one_time=False)
 
-    keyboard.add_button("Начать диалог", color=VkKeyboardColor.PRIMARY)
+    keyboard.add_button('Начать диалог', color=VkKeyboardColor.PRIMARY)
     keyboard.add_line()
 
     if is_anonymous:
-        keyboard.add_button("Представиться", color=VkKeyboardColor.SECONDARY)
+        keyboard.add_button('Представиться', color=VkKeyboardColor.SECONDARY)
     else:
-        keyboard.add_button("Скрыть профиль", color=VkKeyboardColor.SECONDARY)
+        keyboard.add_button('Скрыть профиль', color=VkKeyboardColor.SECONDARY)
 
     return keyboard.get_keyboard()
 
@@ -27,5 +27,5 @@ def get_active_ticket_keyboard() -> str:
     Содержит одну кнопку «Завершить диалог» красного цвета (NEGATIVE).
     """
     keyboard = VkKeyboard(one_time=False)
-    keyboard.add_button("Завершить диалог", color=VkKeyboardColor.NEGATIVE)
+    keyboard.add_button('Завершить диалог', color=VkKeyboardColor.NEGATIVE)
     return keyboard.get_keyboard()
