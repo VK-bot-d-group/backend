@@ -1,4 +1,21 @@
-from vk_api.keyboard import VkKeyboard, VkKeyboardColor
+from vk_api.keyboard import VkKeyboard
+
+from support.services.buttons import (
+    FINISH_DIALOG,
+    HIDE_PROFILE,
+    INTRODUCE,
+    START_DIALOG,
+    Button,
+)
+
+
+def _add_button(keyboard: VkKeyboard, button: Button) -> None:
+    """Добавляет кнопку на клавиатуру по описанию из констант."""
+    keyboard.add_button(
+        button.label,
+        color=button.color,
+        payload=button.payload,
+    )
 
 
 def get_main_keyboard(is_anonymous: bool = True) -> str:
@@ -10,13 +27,13 @@ def get_main_keyboard(is_anonymous: bool = True) -> str:
     """
     keyboard = VkKeyboard(one_time=False)
 
-    keyboard.add_button('Начать диалог', color=VkKeyboardColor.PRIMARY)
+    _add_button(keyboard, START_DIALOG)
     keyboard.add_line()
 
     if is_anonymous:
-        keyboard.add_button('Представиться', color=VkKeyboardColor.SECONDARY)
+        _add_button(keyboard, INTRODUCE)
     else:
-        keyboard.add_button('Скрыть профиль', color=VkKeyboardColor.SECONDARY)
+        _add_button(keyboard, HIDE_PROFILE)
 
     return keyboard.get_keyboard()
 
@@ -27,5 +44,5 @@ def get_active_ticket_keyboard() -> str:
     Содержит одну кнопку «Завершить диалог» красного цвета (NEGATIVE).
     """
     keyboard = VkKeyboard(one_time=False)
-    keyboard.add_button('Завершить диалог', color=VkKeyboardColor.NEGATIVE)
+    _add_button(keyboard, FINISH_DIALOG)
     return keyboard.get_keyboard()
