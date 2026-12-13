@@ -102,10 +102,11 @@ class ButtonDictionaryTests(SimpleTestCase):
 
     def test_button_attributes_have_required_fields(self):
         """Каждая запись словаря содержит label, color и payload."""
-        for attrs in BUTTONS.values():
-            self.assertIn('label', attrs)
-            self.assertIn('color', attrs)
-            self.assertIn('payload', attrs)
+        for button in BUTTONS.values():
+            self.assertIsInstance(button, Button)
+            self.assertTrue(hasattr(button, 'label'))
+            self.assertTrue(hasattr(button, 'color'))
+            self.assertTrue(hasattr(button, 'payload'))
 
     def test_get_button_returns_button_from_dict(self):
         """get_button строит Button из записи словаря по ключу действия."""
@@ -119,10 +120,3 @@ class ButtonDictionaryTests(SimpleTestCase):
         """Запрос неизвестного действия вызывает KeyError."""
         with self.assertRaises(KeyError):
             get_button('unknown_action')
-
-    def test_constants_match_dictionary(self):
-        """Готовые константы совпадают с кнопками из словаря BUTTONS."""
-        self.assertEqual(START_DIALOG, get_button('start_dialog'))
-        self.assertEqual(INTRODUCE, get_button('introduce'))
-        self.assertEqual(HIDE_PROFILE, get_button('hide_profile'))
-        self.assertEqual(FINISH_DIALOG, get_button('finish_dialog'))

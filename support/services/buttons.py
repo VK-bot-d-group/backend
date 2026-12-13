@@ -17,56 +17,77 @@ class Button:
     payload: dict
 
 
-# Словарь атрибутов кнопок.
-# Ключ — стабильный идентификатор действия, значение — набор атрибутов кнопки:
-# label, color, payload. Единый источник правды для всех кнопок клавиатур.
-BUTTONS: dict[str, dict] = {
+# Ключи действий (используются в payload и как ключи словаря BUTTONS).
+START_DIALOG_KEY = 'start_dialog'
+INTRODUCE_KEY = 'introduce'
+HIDE_PROFILE_KEY = 'hide_profile'
+FINISH_DIALOG_KEY = 'finish_dialog'
+
+# Метки кнопок (текст для пользователя).
+START_DIALOG_LABEL = 'Начать диалог'
+INTRODUCE_LABEL = 'Представиться'
+HIDE_PROFILE_LABEL = 'Скрыть профиль'
+FINISH_DIALOG_LABEL = 'Завершить диалог'
+
+
+def make_button(
+    key: str,
+    label: str,
+    color: VkKeyboardColor,
+    **extra,
+) -> Button:
+    """Создаёт кнопку с payload, построенным на основе ключа действия."""
+    return Button(
+        label=label,
+        color=color,
+        payload={'action': key, **extra},
+    )
+
+
+# Единый источник правды для всех кнопок клавиатур.
+# Ключ — стабильный идентификатор действия, значение — готовый объект Button.
+BUTTONS: dict[str, Button] = {
     # Кнопки главного меню
-    'start_dialog': {
-        'label': 'Начать диалог',
-        'color': VkKeyboardColor.PRIMARY,
-        'payload': {'action': 'start_dialog'},
-    },
-    'introduce': {
-        'label': 'Представиться',
-        'color': VkKeyboardColor.SECONDARY,
-        'payload': {'action': 'introduce'},
-    },
-    'hide_profile': {
-        'label': 'Скрыть профиль',
-        'color': VkKeyboardColor.SECONDARY,
-        'payload': {'action': 'hide_profile'},
-    },
+    START_DIALOG_KEY: make_button(
+        START_DIALOG_KEY,
+        START_DIALOG_LABEL,
+        VkKeyboardColor.PRIMARY,
+    ),
+    INTRODUCE_KEY: make_button(
+        INTRODUCE_KEY,
+        INTRODUCE_LABEL,
+        VkKeyboardColor.SECONDARY,
+    ),
+    HIDE_PROFILE_KEY: make_button(
+        HIDE_PROFILE_KEY,
+        HIDE_PROFILE_LABEL,
+        VkKeyboardColor.SECONDARY,
+    ),
     # Кнопки активного обращения
-    'finish_dialog': {
-        'label': 'Завершить диалог',
-        'color': VkKeyboardColor.NEGATIVE,
-        'payload': {'action': 'finish_dialog'},
-    },
+    FINISH_DIALOG_KEY: make_button(
+        FINISH_DIALOG_KEY,
+        FINISH_DIALOG_LABEL,
+        VkKeyboardColor.NEGATIVE,
+    ),
 }
 
 
 def get_button(action: str) -> Button:
     """Возвращает описание кнопки по идентификатору действия из словаря BUTTONS."""
     try:
-        attrs = BUTTONS[action]
+        return BUTTONS[action]
     except KeyError:
         raise KeyError(
             f'Кнопка с действием {action!r} не описана в словаре BUTTONS'
         ) from None
-    return Button(
-        label=attrs['label'],
-        color=attrs['color'],
-        payload=attrs['payload'],
-    )
 
 
 # Готовые константы для удобства импорта в клавиатурах и тестах.
 # Собираются из словаря BUTTONS, чтобы атрибуты описывались только в одном месте.
-START_DIALOG = get_button('start_dialog')
-INTRODUCE = get_button('introduce')
-HIDE_PROFILE = get_button('hide_profile')
-FINISH_DIALOG = get_button('finish_dialog')
+START_DIALOG = get_button(START_DIALOG_KEY)
+INTRODUCE = get_button(INTRODUCE_KEY)
+HIDE_PROFILE = get_button(HIDE_PROFILE_KEY)
+FINISH_DIALOG = get_button(FINISH_DIALOG_KEY)
 
 __all__ = [
     'Button',
@@ -76,4 +97,12 @@ __all__ = [
     'INTRODUCE',
     'HIDE_PROFILE',
     'FINISH_DIALOG',
+    'START_DIALOG_KEY',
+    'INTRODUCE_KEY',
+    'HIDE_PROFILE_KEY',
+    'FINISH_DIALOG_KEY',
+    'START_DIALOG_LABEL',
+    'INTRODUCE_LABEL',
+    'HIDE_PROFILE_LABEL',
+    'FINISH_DIALOG_LABEL',
 ]
