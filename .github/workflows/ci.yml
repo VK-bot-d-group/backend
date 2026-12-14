@@ -36,10 +36,12 @@ jobs:
       - name: Check migrations
         env:
           SECRET_KEY: ci-dummy-secret-key-not-for-production
+          NICKNAME_HMAC_KEY: test-nickname-key
         run: python manage.py makemigrations --check --dry-run
 
       - name: Run tests
         env:
           SECRET_KEY: ci-dummy-secret-key-not-for-production
           VK_CONFIRMATION_CODE: test_confirmation
+          NICKNAME_HMAC_KEY: test-nickname-key
         run: python manage.py test
