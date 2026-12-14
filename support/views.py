@@ -25,11 +25,19 @@ TEXT_CONTENT_TYPE = 'text/plain; charset=utf-8'
 
 
 def _reply(body, status=200):
+    """Вернуть plain-text ответ VK с указанным HTTP-статусом."""
     return HttpResponse(body, status=status, content_type=TEXT_CONTENT_TYPE)
 
 
 @csrf_exempt
 def vk_callback(request):
+    """Точка входа VK Callback API.
+
+    Обрабатывает только POST с JSON-телом. Проверяет секретный ключ
+    (если он настроен), отвечает на ``confirmation`` токеном из настроек
+    и передаёт ``message_new`` в :func:`_handle_message_new`. На все
+    остальные типы событий возвращает ``ok``, чтобы VK не ретраил запрос.
+    """
     if request.method != 'POST':
         return _reply('method not allowed', status=405)
 
@@ -60,6 +68,13 @@ def vk_callback(request):
 
 
 def _handle_message_new(payload):
+    """Обработать событие ``message_new`` от VK.
+
+    Создаёт (или находит) клиента по ``from_id``, находит открытый тикет
+    или открывает новый, сохраняет сообщение с текстом. Дубликаты
+    отсекаются по ``Message.vk_event_id``. Метаданные пересланных
+    сообщений и вложения намеренно игнорируются (анонимность).
+    """
     event_id = payload.get('event_id')
     if event_id is None:
         logger.warning('VK callback: message_new without event_id')

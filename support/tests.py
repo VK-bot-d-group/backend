@@ -12,6 +12,8 @@ URL = '/api/vk-callback/'
     VK_CONFIRMATION_TOKEN='confirm-me',
 )
 class VKCallbackTests(TestCase):
+    """Проверки /api/vk-callback/ в штатном режиме (secret задан)."""
+
     def _post(self, payload):
         return self.client.post(
             URL,
@@ -191,6 +193,8 @@ class VKCallbackTests(TestCase):
 
 @override_settings(VK_CALLBACK_SECRET='', VK_CONFIRMATION_TOKEN='c')
 class VKCallbackNoSecretTests(TestCase):
+    """Поведение /api/vk-callback/, когда секретный ключ не настроен."""
+
     def test_allows_request_when_secret_not_configured(self):
         r = self.client.post(
             URL,

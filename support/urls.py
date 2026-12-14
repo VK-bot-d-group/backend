@@ -1,3 +1,5 @@
+"""URL-маршруты приложения support."""
+
 from django.urls import path
 
 from . import views
