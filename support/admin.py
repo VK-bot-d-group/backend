@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Ticket, Message
+from .models import Message, Ticket
 
 
 class MessageInline(admin.TabularInline):
@@ -26,13 +26,7 @@ class MessageInline(admin.TabularInline):
 class TicketAdmin(admin.ModelAdmin):
     """Список тикетов"""
 
-    list_display = (
-        'id',
-        'client_nickname',
-        'status',
-        'operator',
-        'created_at'
-    )
+    list_display = ('id', 'client_nickname', 'status', 'operator', 'created_at')
     list_display_links = ('client_nickname',)
     list_filter = ('status', 'operator', 'created_at')
     list_select_related = ('client', 'operator')
