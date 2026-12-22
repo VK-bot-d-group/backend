@@ -32,7 +32,11 @@ def seed_name(value: str) -> str:
 
 
 def unique_vk_id(model: type[Client] | type[User]) -> int:
-    """Возвращает VK ID, ещё не занятый в базе."""
+    """Возвращает VK ID, не занятый в переданной модели.
+
+    Пересечение vk_id между Client и User на данный момент допускается
+    до уточнения требований.
+    """
     while True:
         candidate = FAKER.unique.random_number(digits=9, fix_len=True)
         if not model.objects.filter(vk_id=candidate).exists():
@@ -40,14 +44,14 @@ def unique_vk_id(model: type[Client] | type[User]) -> int:
 
 
 def clear_seeded_data() -> int:
-    """Удаляет только данные с маркером seed_ и возвращает число удалённых записей."""
-    clients_deleted, _ = Client.objects.filter(
+    """Удаляет только данные с маркером seed_ и возвращает общее число удалённых."""
+    deleted_with_clients, _ = Client.objects.filter(
         nickname__startswith=SEED_PREFIX
     ).delete()
-    operators_deleted, _ = User.objects.filter(
+    deleted_with_operators, _ = User.objects.filter(
         username__startswith=SEED_PREFIX
     ).delete()
-    return clients_deleted + operators_deleted
+    return deleted_with_clients + deleted_with_operators
 
 
 def create_operators() -> list[User]:
