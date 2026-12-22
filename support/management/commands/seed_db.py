@@ -1,4 +1,9 @@
-"""Команда генерации тестовых данных."""
+"""Команда генерации тестовых данных.
+
+Создаёт фейковых операторов, клиентов, тикеты и диалоги с маркером ``seed_``.
+По умолчанию: 5 операторов, 20 клиентов, 30 тикетов, 1–10 сообщений на тикет.
+С флагом ``--clear`` удаляет только ранее сгенерированные данные.
+"""
 
 from datetime import timezone
 
@@ -35,7 +40,7 @@ def unique_vk_id(model: type[Client] | type[User]) -> int:
 
 
 def clear_seeded_data() -> int:
-    """Удаляет только данные, созданные этой командой."""
+    """Удаляет только данные с маркером seed_ и возвращает число удалённых записей."""
     clients_deleted, _ = Client.objects.filter(
         nickname__startswith=SEED_PREFIX
     ).delete()
@@ -46,7 +51,7 @@ def clear_seeded_data() -> int:
 
 
 def create_operators() -> list[User]:
-    """Создаёт фейковых операторов."""
+    """Создаёт фейковых операторов и возвращает их список."""
     operators = []
     for _ in range(OPERATORS_COUNT):
         operators.append(
@@ -62,7 +67,7 @@ def create_operators() -> list[User]:
 
 
 def create_clients() -> list[Client]:
-    """Создаёт фейковых клиентов."""
+    """Создаёт фейковых клиентов и возвращает их список."""
     clients = []
     for _ in range(CLIENTS_COUNT):
         clients.append(
@@ -75,7 +80,10 @@ def create_clients() -> list[Client]:
 
 
 def create_tickets(clients: list[Client], operators: list[User]) -> list[Ticket]:
-    """Создаёт фейковые обращения с корректным рейтингом."""
+    """Создаёт фейковые обращения и возвращает их список.
+
+    У закрытых обращений есть оценка, у остальных — нет.
+    """
     tickets = []
     for _ in range(TICKETS_COUNT):
         status = FAKER.random_element(Ticket.Status.values)
@@ -102,7 +110,7 @@ def create_tickets(clients: list[Client], operators: list[User]) -> list[Ticket]
 
 
 def create_messages(tickets: list[Ticket]) -> int:
-    """Создаёт фейковую переписку внутри обращений."""
+    """Создаёт фейковую переписку внутри обращений и возвращает число сообщений."""
     created_count = 0
     for ticket in tickets:
         for index in range(FAKER.random_int(min=MIN_MESSAGES, max=MAX_MESSAGES)):
@@ -124,9 +132,12 @@ def create_messages(tickets: list[Ticket]) -> int:
 
 
 class Command(BaseCommand):
-    """Создаёт тестовые данные; с --clear только удаляет сгенерированные."""
+    """Заполняет базу тестовыми данными или очищает их по флагу --clear."""
 
-    help = 'Создаёт тестовые данные; с --clear только удаляет сгенерированные.'
+    help = (
+        'Создаёт 5 операторов, 20 клиентов, 30 тикетов и переписку; '
+        'с --clear только удаляет сгенерированные данные.'
+    )
 
     def add_arguments(self, parser: CommandParser) -> None:
         """Добавляет флаг очистки предыдущих сгенерированных данных."""
@@ -137,7 +148,7 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args: object, **options: object) -> None:
-        """При --clear только удаляет старые данные, иначе создаёт новые."""
+        """Удаляет старые данные при --clear или создаёт новую тестовую партию."""
         if options['clear']:
             deleted_count = clear_seeded_data()
             self.stdout.write(
