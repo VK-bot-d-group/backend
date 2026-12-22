@@ -2,8 +2,9 @@ import json
 
 from django.test import SimpleTestCase, TestCase, override_settings
 
-from .models import Client, Message, Ticket
 from support.utils.nicknames import make_guest_nickname
+
+from .models import Client, Message, Ticket
 
 URL = '/api/vk-callback/'
 TEST_KEY = 'test-secret'
@@ -106,9 +107,7 @@ class VKCallbackTests(TestCase):
         self.assertEqual(r.status_code, 403)
 
     def test_bad_json(self):
-        r = self.client.post(
-            URL, data='not-json', content_type='application/json'
-        )
+        r = self.client.post(URL, data='not-json', content_type='application/json')
         self.assertEqual(r.status_code, 400)
 
     def test_get_not_allowed(self):
