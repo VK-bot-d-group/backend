@@ -135,6 +135,9 @@ AUTH_USER_MODEL = 'users.User'
 # VK API
 VK_GROUP_TOKEN = os.getenv('VK_GROUP_TOKEN', '')
 
+# Псевдонимы клиентов (HMAC)
+NICKNAME_HMAC_KEY = os.getenv('NICKNAME_HMAC_KEY', '')
+
 # VK Callback API
 VK_CONFIRMATION_TOKEN = os.getenv('VK_CONFIRMATION_TOKEN', '')
 VK_CALLBACK_SECRET = os.getenv('VK_CALLBACK_SECRET', '')
