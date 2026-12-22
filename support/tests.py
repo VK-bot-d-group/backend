@@ -51,3 +51,43 @@ class SeedDbCommandTests(TestCase):
         self.assertFalse(Client.objects.filter(nickname__startswith='seed_').exists())
         self.assertFalse(Ticket.objects.exists())
         self.assertFalse(Message.objects.exists())
+
+    def test_clear_on_empty_database(self):
+        """--clear на пустой БД не падает и сообщает об удалении нуля записей."""
+        out = StringIO()
+        call_command('seed_db', '--clear', stdout=out)
+
+        self.assertIn('Удалено сгенерированных записей: 0', out.getvalue())
+        self.assertFalse(User.objects.exists())
+        self.assertFalse(Client.objects.exists())
+        self.assertFalse(Ticket.objects.exists())
+        self.assertFalse(Message.objects.exists())
+
+    def test_second_seed_run_does_not_conflict(self):
+        """Повторный запуск seed_db не конфликтует и добавляет новую партию."""
+        call_command('seed_db', stdout=StringIO())
+        operators_after_first = User.objects.filter(is_operator=True).count()
+        clients_after_first = Client.objects.count()
+        tickets_after_first = Ticket.objects.count()
+        messages_after_first = Message.objects.count()
+
+        call_command('seed_db', stdout=StringIO())
+
+        self.assertEqual(
+            User.objects.filter(is_operator=True).count(), operators_after_first * 2
+        )
+        self.assertEqual(Client.objects.count(), clients_after_first * 2)
+        self.assertEqual(Ticket.objects.count(), tickets_after_first * 2)
+        self.assertGreater(Message.objects.count(), messages_after_first)
+
+        operator_vk_ids = list(
+            User.objects.exclude(vk_id__isnull=True).values_list('vk_id', flat=True)
+        )
+        client_vk_ids = list(Client.objects.values_list('vk_id', flat=True))
+        self.assertEqual(len(operator_vk_ids), len(set(operator_vk_ids)))
+        self.assertEqual(len(client_vk_ids), len(set(client_vk_ids)))
+
+        operator_usernames = list(User.objects.values_list('username', flat=True))
+        client_nicknames = list(Client.objects.values_list('nickname', flat=True))
+        self.assertEqual(len(operator_usernames), len(set(operator_usernames)))
+        self.assertEqual(len(client_nicknames), len(set(client_nicknames)))
