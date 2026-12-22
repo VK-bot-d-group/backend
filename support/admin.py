@@ -70,13 +70,13 @@ class TicketAdmin(admin.ModelAdmin):
         Отправляет ответ оператора клиенту в ВК.
         При удачной отправке:
         - ответ оператора сохраняется в качестве объекта модели Message,
-        - статус тикета меняется на В работе,
+        - если статус тикет было Открыто, то статус тикета меняется на В работе,
         - если модератор не назначил оператора, а решил ответить сам,
         оператором назначается пользователь-модератор.
         При ошибке:
         - оператор видит предупреждение,
         - сообщение не сохраняется,
-        - статус и оператор не меняются.
+        - статус и оператор автоматически не меняются.
         """
         super().save_model(request, obj, form, change)
         text = form.cleaned_data['answer_text']
@@ -87,12 +87,15 @@ class TicketAdmin(admin.ModelAdmin):
                 text=text,
                 is_from_operator=True,
             )
-            obj.status = Ticket.Status.IN_PROGRESS
-            update_fields = ['status']
+            update_fields = []
+            if obj.status == Ticket.Status.OPEN:
+                obj.status = Ticket.Status.IN_PROGRESS
+                update_fields.append('status')
             if not obj.operator:
                 obj.operator = request.user
                 update_fields.append('operator')
-            obj.save(update_fields=update_fields)
+            if update_fields:
+                obj.save(update_fields=update_fields)
             self.message_user(request, 'Ответ отправлен')
         else:
             self.message_user(
