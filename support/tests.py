@@ -211,6 +211,141 @@ class VKCallbackNoSecretTests(TestCase):
         self.assertEqual(r.content.decode(), 'c')
 
 
+@override_settings(
+    VK_CALLBACK_SECRET='test-secret',
+    VK_CONFIRMATION_TOKEN='confirm-me',
+)
+class VKCallbackRatingPayloadTests(TestCase):
+    """Обработка payload кнопки оценки (задача 21).
+
+    Payload кнопки приходит строкой JSON в object.message.payload.
+    Оценка записывается в сервисе, текст кнопки в тикет не попадает.
+    """
+
+    def setUp(self):
+        self.vk_id = 12345
+        self.client_obj = Client.objects.create(
+            vk_id=self.vk_id, nickname='Гость #3039'
+        )
+        self.ticket = Ticket.objects.create(
+            client=self.client_obj,
+            status=Ticket.Status.CLOSED,
+        )
+
+    def _post_rating(self, value, vk_id=None, payload=None):
+        return self.client.post(
+            URL,
+            data=json.dumps(
+                {
+                    'type': 'message_new',
+                    'secret': 'test-secret',
+                    'event_id': f'evt-rating-{value}',
+                    'object': {
+                        'message': {
+                            'from_id': vk_id if vk_id is not None else self.vk_id,
+                            'text': str(value),
+                            'payload': (
+                                payload
+                                if payload is not None
+                                else json.dumps(
+                                    {'action': 'ticket_rating', 'value': value}
+                                )
+                            ),
+                        },
+                    },
+                }
+            ),
+            content_type='application/json',
+        )
+
+    def _post_plain(self, text):
+        return self.client.post(
+            URL,
+            data=json.dumps(
+                {
+                    'type': 'message_new',
+                    'secret': 'test-secret',
+                    'event_id': f'evt-plain-{text}',
+                    'object': {
+                        'message': {'from_id': self.vk_id, 'text': text},
+                    },
+                }
+            ),
+            content_type='application/json',
+        )
+
+    def test_rating_payload_updates_ticket_without_message(self):
+        r = self._post_rating(5)
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.content.decode(), 'ok')
+
+        self.ticket.refresh_from_db()
+        self.assertEqual(self.ticket.rating, 5)
+        self.assertEqual(Message.objects.count(), 0)
+
+    def test_rating_payload_repeated_press_does_not_overwrite(self):
+        self._post_rating(4)
+        self._post_rating(5)
+
+        self.ticket.refresh_from_db()
+        self.assertEqual(self.ticket.rating, 4)
+
+    def test_rating_payload_from_unknown_client_creates_nothing(self):
+        r = self._post_rating(5, vk_id=999)
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.content.decode(), 'ok')
+
+        # новый клиент из нажатия оценки не создаётся
+        self.assertEqual(Client.objects.count(), 1)
+        self.assertEqual(Message.objects.count(), 0)
+        self.ticket.refresh_from_db()
+        self.assertIsNone(self.ticket.rating)
+
+    def test_rating_payload_with_open_ticket_is_ignored(self):
+        self.ticket.status = Ticket.Status.OPEN
+        self.ticket.save()
+
+        r = self._post_rating(3)
+        self.assertEqual(r.status_code, 200)
+
+        self.ticket.refresh_from_db()
+        self.assertIsNone(self.ticket.rating)
+        self.assertEqual(Message.objects.count(), 0)
+
+    def test_plain_text_without_payload_saved_as_message(self):
+        """Текст «5» без payload кнопки — обычное сообщение клиента."""
+        r = self._post_plain('5')
+        self.assertEqual(r.status_code, 200)
+
+        message = Message.objects.get()
+        self.assertEqual(message.text, '5')
+        self.assertFalse(message.is_from_operator)
+        self.ticket.refresh_from_db()
+        self.assertIsNone(self.ticket.rating)
+
+    def test_foreign_action_payload_saved_as_message(self):
+        """Payload чужого действия пока сохраняется как обычное сообщение."""
+        r = self._post_rating(
+            1,
+            payload=json.dumps({'action': 'start_dialog'}),
+        )
+        self.assertEqual(r.status_code, 200)
+
+        self.assertEqual(Message.objects.count(), 1)
+        self.ticket.refresh_from_db()
+        self.assertIsNone(self.ticket.rating)
+
+    def test_malformed_payload_saved_as_message(self):
+        """Некорректный payload кнопки не ломает обработку сообщения."""
+        r = self._post_rating(1, payload='not-json')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.content.decode(), 'ok')
+
+        self.assertEqual(Message.objects.count(), 1)
+        self.ticket.refresh_from_db()
+        self.assertIsNone(self.ticket.rating)
+
+
 class SeedDbCommandTests(TestCase):
     """Проверки команды seed_db."""
 

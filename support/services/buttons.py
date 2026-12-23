@@ -22,6 +22,7 @@ START_DIALOG_KEY = 'start_dialog'
 INTRODUCE_KEY = 'introduce'
 HIDE_PROFILE_KEY = 'hide_profile'
 FINISH_DIALOG_KEY = 'finish_dialog'
+TICKET_RATING_KEY = 'ticket_rating'
 
 # Метки кнопок (текст для пользователя).
 START_DIALOG_LABEL = 'Начать диалог'
@@ -72,6 +73,21 @@ BUTTONS: dict[str, Button] = {
 }
 
 
+# Кнопки оценки обращения: действие у всех одно,
+# различаются значением оценки в payload.
+RATING_VALUES: tuple[int, ...] = (1, 2, 3, 4, 5)
+
+RATING_BUTTONS: dict[int, Button] = {
+    value: make_button(
+        TICKET_RATING_KEY,
+        str(value),
+        VkKeyboardColor.PRIMARY,
+        value=value,
+    )
+    for value in RATING_VALUES
+}
+
+
 def get_button(action: str) -> Button:
     """Возвращает описание кнопки по идентификатору действия из словаря BUTTONS."""
     try:
@@ -93,6 +109,8 @@ __all__ = [
     'Button',
     'BUTTONS',
     'get_button',
+    'RATING_BUTTONS',
+    'RATING_VALUES',
     'START_DIALOG',
     'INTRODUCE',
     'HIDE_PROFILE',
@@ -101,6 +119,7 @@ __all__ = [
     'INTRODUCE_KEY',
     'HIDE_PROFILE_KEY',
     'FINISH_DIALOG_KEY',
+    'TICKET_RATING_KEY',
     'START_DIALOG_LABEL',
     'INTRODUCE_LABEL',
     'HIDE_PROFILE_LABEL',
