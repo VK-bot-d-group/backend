@@ -4,6 +4,7 @@
 * проверяем secret;
 * отвечаем на confirmation;
 * на message_new создаём Client/Ticket/Message;
+* на payload кнопки оценки передаём обработку в сервис ticket_rating (#21);
 * защищаемся от дублей по Message.vk_event_id (unique);
 * игнорируем fwd_messages / reply_message / attachments.
 """
@@ -18,6 +19,8 @@ from django.http import HttpResponse
 from django.views.decorators.csrf import csrf_exempt
 
 from .models import Client, Message, Ticket
+from .services.buttons import TICKET_RATING_KEY
+from .services.ticket_rating import handle_rating
 
 logger = logging.getLogger(__name__)
 
@@ -67,6 +70,18 @@ def vk_callback(request):
     return _reply('ok')
 
 
+def _parse_button_payload(raw_payload):
+    """Распаковать payload кнопки (строка JSON в событии VK) в словарь."""
+    if isinstance(raw_payload, str):
+        try:
+            raw_payload = json.loads(raw_payload)
+        except json.JSONDecodeError:
+            return None
+    if isinstance(raw_payload, dict):
+        return raw_payload
+    return None
+
+
 def _handle_message_new(payload):
     """Обработать событие ``message_new`` от VK.
 
@@ -74,6 +89,10 @@ def _handle_message_new(payload):
     или открывает новый, сохраняет сообщение с текстом. Дубликаты
     отсекаются по ``Message.vk_event_id``. Метаданные пересланных
     сообщений и вложения намеренно игнорируются (анонимность).
+
+    Если в сообщении есть payload кнопки с действием ``ticket_rating``,
+    оценка передаётся в сервис :func:`handle_rating` и текст кнопки
+    в тикет не сохраняется.
     """
     event_id = payload.get('event_id')
     if event_id is None:
@@ -98,6 +117,14 @@ def _handle_message_new(payload):
             'VK callback: message_new without from_id, event_id=%s', event_id
         )
         return _reply('ok')
+
+    # Нажатие кнопки оценки (задача 21): обработка вместо сохранения текста.
+    raw_payload = msg.get('payload')
+    if raw_payload:
+        button_payload = _parse_button_payload(raw_payload)
+        if button_payload and button_payload.get('action') == TICKET_RATING_KEY:
+            handle_rating(from_id, button_payload.get('value'))
+            return _reply('ok')
 
     try:
         with transaction.atomic():

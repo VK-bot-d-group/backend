@@ -8,11 +8,16 @@ from .buttons import (
     FINISH_DIALOG,
     HIDE_PROFILE,
     INTRODUCE,
+    RATING_BUTTONS,
     START_DIALOG,
     Button,
     get_button,
 )
-from .keyboards import get_active_ticket_keyboard, get_main_keyboard
+from .keyboards import (
+    get_active_ticket_keyboard,
+    get_main_keyboard,
+    get_rating_keyboard,
+)
 
 
 def _parse(keyboard_json: str) -> dict:
@@ -74,6 +79,23 @@ class ActiveTicketKeyboardTests(SimpleTestCase):
         self.assertEqual(btn['action']['label'], FINISH_DIALOG.label)
         self.assertEqual(_payload_of(btn), FINISH_DIALOG.payload)
         self.assertEqual(btn['color'], FINISH_DIALOG.color.value)
+
+
+class RatingKeyboardTests(SimpleTestCase):
+    """Тесты клавиатуры оценки обращения."""
+
+    def test_five_buttons_one_per_line_with_payloads(self):
+        """Пять кнопок «1»–«5», по одной в строке, с payload и цветом."""
+        data = _parse(get_rating_keyboard())
+        rows = data['buttons']
+
+        self.assertEqual(len(rows), len(RATING_BUTTONS))
+        for row, (value, expected) in zip(rows, RATING_BUTTONS.items()):
+            self.assertEqual(len(row), 1)
+            btn = row[0]
+            self.assertEqual(btn['action']['label'], expected.label)
+            self.assertEqual(_payload_of(btn), expected.payload)
+            self.assertEqual(btn['color'], expected.color.value)
 
 
 class ButtonConstantsTests(SimpleTestCase):
