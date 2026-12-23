@@ -1,22 +1,19 @@
 import json
-from io import StringIO
 from http import HTTPStatus
+from io import StringIO
 from unittest.mock import patch
 
-from django.core.management import call_command
 from django.contrib.auth import get_user_model
+from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from support.models import Client, Message, Ticket
 
-
 User = get_user_model()
 
 CHANGE_TICKET_URL = 'admin:support_ticket_change'
-PATH_SEND_VK_MESSAGE = (
-    'support.services.vk_sender.VKBotService.send_vk_message'
-)
+PATH_SEND_VK_MESSAGE = 'support.services.vk_sender.VKBotService.send_vk_message'
 MANUAL_VK_ID = 1
 URL = '/api/vk-callback/'
 
@@ -36,9 +33,7 @@ class CommonBaseTest(TestCase):
             display_name='Тестовый оператор',
             vk_id=123456789,
         )
-        cls.vk_client = Client.objects.create(
-            vk_id=987654321, nickname='testclient'
-        )
+        cls.vk_client = Client.objects.create(vk_id=987654321, nickname='testclient')
         cls.ticket = Ticket.objects.create(
             client=cls.vk_client, operator=cls.user, status=Ticket.Status.OPEN
         )
@@ -158,9 +153,7 @@ class VKCallbackTests(TestCase):
         self.assertEqual(r.status_code, 403)
 
     def test_bad_json(self):
-        r = self.client.post(
-            URL, data='not-json', content_type='application/json'
-        )
+        r = self.client.post(URL, data='not-json', content_type='application/json')
         self.assertEqual(r.status_code, 400)
 
     def test_get_not_allowed(self):
