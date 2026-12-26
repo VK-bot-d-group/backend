@@ -2,11 +2,14 @@
 
 import json
 from io import StringIO
+from unittest.mock import patch
 
+from django.core.cache import cache
 from django.core.management import call_command
 from django.test import TestCase, override_settings
 
 from support.models import Client, Message, Ticket
+from support.services.antispam import AntiSpamService
 from users.models import User
 
 MANUAL_VK_ID = 1
@@ -16,9 +19,18 @@ URL = '/api/vk-callback/'
 @override_settings(
     VK_CALLBACK_SECRET='test-secret',
     VK_CONFIRMATION_TOKEN='confirm-me',
+    CACHES={
+        'default': {
+            'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+            'LOCATION': 'vk-callback-tests',
+        }
+    },
 )
 class VKCallbackTests(TestCase):
     """Проверки /api/vk-callback/ в штатном режиме (secret задан)."""
+
+    def setUp(self):
+        self.addCleanup(cache.clear)
 
     def _post(self, payload):
         return self.client.post(
@@ -105,6 +117,63 @@ class VKCallbackTests(TestCase):
         self.assertEqual(Client.objects.count(), 1)
         self.assertEqual(Ticket.objects.count(), 1)
         self.assertEqual(Message.objects.count(), 1)
+
+    def _post_message(self, vk_id, event_id):
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self._post(
+                {
+                    'type': 'message_new',
+                    'secret': 'test-secret',
+                    'event_id': event_id,
+                    'object': {'message': {'from_id': vk_id, 'text': 'Привет'}},
+                }
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.content, b'ok')
+
+    @patch('support.services.antispam.VKBotService')
+    def test_rate_limit_warns_once_and_does_not_reopen_ticket(self, bot):
+        for i in range(5):
+            self._post_message(111, f'evt-{i}')
+        bot.assert_not_called()
+        Ticket.objects.update(status=Ticket.Status.CLOSED)
+
+        self._post_message(111, 'blocked-1')
+        self._post_message(111, 'blocked-2')
+        self.assertEqual(Message.objects.count(), 5)
+        self.assertEqual(Ticket.objects.count(), 1)
+        self.assertEqual(Ticket.objects.get().status, Ticket.Status.CLOSED)
+        bot.return_value.send_vk_message.assert_called_once_with(
+            111, AntiSpamService.WARNING_MESSAGE
+        )
+
+        self._post_message(222, 'other-client')
+        self.assertTrue(Message.objects.filter(ticket__client__vk_id=222).exists())
+
+    @patch('support.services.antispam.VKBotService')
+    def test_duplicate_event_does_not_consume_limit(self, bot):
+        self._post_message(111, 'evt-0')
+        for i in range(5):
+            self._post_message(111, f'evt-{i}')
+        self.assertEqual(Message.objects.count(), 5)
+        bot.assert_not_called()
+
+    @patch('support.services.antispam.VKBotService')
+    def test_rate_limit_releases_one_slot_at_a_time(self, bot):
+        with patch('time.time', return_value=1000) as now:
+            self._post_message(111, 'first')
+            now.return_value = 1010
+            for i in range(4):
+                self._post_message(111, f'evt-{i}')
+            now.return_value = 1059
+            self._post_message(111, 'too-early')
+            now.return_value = 1060
+            self._post_message(111, 'accepted')
+            self._post_message(111, 'still-blocked')
+
+        self.assertEqual(Message.objects.count(), 6)
+        self.assertTrue(Message.objects.filter(vk_event_id='accepted').exists())
+        bot.return_value.send_vk_message.assert_called_once()
 
     def test_second_message_goes_to_same_open_ticket(self):
         self._post(
