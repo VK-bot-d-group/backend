@@ -5,6 +5,7 @@
 * отвечаем на confirmation;
 * на message_new создаём Client/Ticket/Message;
 * защищаемся от дублей по Message.vk_event_id (unique);
+* проверяем лимит сообщений клиента до создания тикета;
 * игнорируем fwd_messages / reply_message / attachments.
 """
 
@@ -18,6 +19,7 @@ from django.http import HttpResponse
 from django.views.decorators.csrf import csrf_exempt
 
 from .models import Client, Message, Ticket
+from .services.antispam import AntiSpamService
 
 logger = logging.getLogger(__name__)
 
@@ -107,6 +109,9 @@ def _handle_message_new(payload):
                 # (будет в отдельной задаче про профиль клиента).
                 defaults={'nickname': f'Гость_{from_id}'},
             )
+
+            if not AntiSpamService.check_message(client):
+                return _reply('ok')
 
             ticket = Ticket.objects.filter(
                 client=client, status=Ticket.Status.OPEN
