@@ -1,6 +1,5 @@
 from dataclasses import dataclass, field
 from datetime import timedelta
-from typing import Iterable
 
 from django.db import transaction
 from django.db.models import QuerySet
@@ -72,8 +71,9 @@ class StaleTicketCloser:
         threshold = self.now or self.timeout
 
         return (
-            Ticket.objects
-            .filter(status_in=[Ticket.Status.OPEN, Ticket.Status.IN_PROGRESS])
+            Ticket.objects.filter(
+                status_in=[Ticket.Status.OPEN, Ticket.Status.IN_PROGRESS]
+            )
             .filter(created_at_lte=threshold)
             .exclude(message__created_at__gt=threshold)
             .select_related('client')

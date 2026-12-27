@@ -13,13 +13,13 @@ class Command(BaseCommand):
             '--hours',
             type=int,
             default=StaleTicketCloser.DEFAULT_TIMEOUT_HOURS,
-            help='Порог неактивности в часах (по умолчанию 24).'
+            help='Порог неактивности в часах (по умолчанию 24).',
         )
 
         parser.add_argument(
             '--dry-run',
             action='store_true',
-            help='Показать, какие тикеты будут закрыты, без изменений.'
+            help='Показать, какие тикеты будут закрыты, без изменений.',
         )
 
     def handle(self, *args, **options):
