@@ -72,20 +72,27 @@ BUTTONS: dict[str, Button] = {
     ),
 }
 
-
-# Кнопки оценки обращения: действие у всех одно,
-# различаются значением оценки в payload.
+# Значения оценки (задача 21): действие у всех кнопок одно — ticket_rating,
+# различаются value; ticket_id подставляется при создании клавиатуры.
 RATING_VALUES: tuple[int, ...] = (1, 2, 3, 4, 5)
 
-RATING_BUTTONS: dict[int, Button] = {
-    value: make_button(
-        TICKET_RATING_KEY,
-        str(value),
-        VkKeyboardColor.PRIMARY,
-        value=value,
-    )
-    for value in RATING_VALUES
-}
+
+def make_rating_buttons(ticket_id: int) -> list[Button]:
+    """Создаёт кнопки оценки 1–5 для конкретного обращения.
+
+    ticket_id включается в payload, чтобы нажатие кнопки оценивало именно
+    то обращение, при закрытии которого отправлена клавиатура.
+    """
+    return [
+        make_button(
+            TICKET_RATING_KEY,
+            str(value),
+            VkKeyboardColor.PRIMARY,
+            value=value,
+            ticket_id=ticket_id,
+        )
+        for value in RATING_VALUES
+    ]
 
 
 def get_button(action: str) -> Button:
@@ -109,7 +116,7 @@ __all__ = [
     'Button',
     'BUTTONS',
     'get_button',
-    'RATING_BUTTONS',
+    'make_rating_buttons',
     'RATING_VALUES',
     'START_DIALOG',
     'INTRODUCE',

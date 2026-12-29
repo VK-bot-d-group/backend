@@ -33,7 +33,7 @@ class TicketAdmin(admin.ModelAdmin):
     date_hierarchy = 'created_at'
     search_fields = ('client__nickname', 'client__vk_id')
     inlines = (MessageInline,)
-    fields = ('client', 'operator', 'status', 'created_at')
+    fields = ('client', 'operator', 'status', 'rating', 'created_at')
 
     @admin.display(description='клиент', ordering='client__nickname')
     def client_nickname(self, obj):

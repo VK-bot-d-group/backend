@@ -4,9 +4,9 @@ from support.services.buttons import (
     FINISH_DIALOG,
     HIDE_PROFILE,
     INTRODUCE,
-    RATING_BUTTONS,
     START_DIALOG,
     Button,
+    make_rating_buttons,
 )
 
 
@@ -49,15 +49,15 @@ def get_active_ticket_keyboard() -> str:
     return keyboard.get_keyboard()
 
 
-def get_rating_keyboard() -> str:
+def get_rating_keyboard(ticket_id: int) -> str:
     """Возвращает клавиатуру оценки обращения (задача 21).
 
     Пять кнопок «1»–«5», каждая в отдельной строке.
-    Payload кнопки: {'action': 'ticket_rating', 'value': <оценка>}.
+    Payload кнопки: {'action': 'ticket_rating', 'value': N, 'ticket_id': <id>}.
     """
     keyboard = VkKeyboard(one_time=False)
 
-    for index, button in enumerate(RATING_BUTTONS.values()):
+    for index, button in enumerate(make_rating_buttons(ticket_id)):
         if index:
             keyboard.add_line()
         _add_button(keyboard, button)

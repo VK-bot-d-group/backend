@@ -8,10 +8,10 @@ from .buttons import (
     FINISH_DIALOG,
     HIDE_PROFILE,
     INTRODUCE,
-    RATING_BUTTONS,
     START_DIALOG,
     Button,
     get_button,
+    make_rating_buttons,
 )
 from .keyboards import (
     get_active_ticket_keyboard,
@@ -82,20 +82,35 @@ class ActiveTicketKeyboardTests(SimpleTestCase):
 
 
 class RatingKeyboardTests(SimpleTestCase):
-    """Тесты клавиатуры оценки обращения."""
+    """Тесты клавиатуры оценки обращения (задача 21)."""
+
+    TICKET_ID = 42
 
     def test_five_buttons_one_per_line_with_payloads(self):
         """Пять кнопок «1»–«5», по одной в строке, с payload и цветом."""
-        data = _parse(get_rating_keyboard())
+        expected = make_rating_buttons(self.TICKET_ID)
+
+        data = _parse(get_rating_keyboard(self.TICKET_ID))
         rows = data['buttons']
 
-        self.assertEqual(len(rows), len(RATING_BUTTONS))
-        for row, (value, expected) in zip(rows, RATING_BUTTONS.items()):
+        self.assertEqual(len(rows), len(expected))
+        for row, button in zip(rows, expected):
             self.assertEqual(len(row), 1)
-            btn = row[0]
-            self.assertEqual(btn['action']['label'], expected.label)
-            self.assertEqual(_payload_of(btn), expected.payload)
-            self.assertEqual(btn['color'], expected.color.value)
+            self.assertEqual(row[0]['action']['label'], button.label)
+            self.assertEqual(_payload_of(row[0]), button.payload)
+            self.assertEqual(row[0]['color'], button.color.value)
+
+    def test_payload_contains_action_value_and_ticket_id(self):
+        """Payload каждой кнопки: действие, значение оценки и ticket_id."""
+        for button in make_rating_buttons(self.TICKET_ID):
+            self.assertEqual(
+                button.payload,
+                {
+                    'action': 'ticket_rating',
+                    'value': button.payload['value'],
+                    'ticket_id': self.TICKET_ID,
+                },
+            )
 
 
 class ButtonConstantsTests(SimpleTestCase):

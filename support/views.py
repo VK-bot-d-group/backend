@@ -123,7 +123,11 @@ def _handle_message_new(payload):
     if raw_payload:
         button_payload = _parse_button_payload(raw_payload)
         if button_payload and button_payload.get('action') == TICKET_RATING_KEY:
-            handle_rating(from_id, button_payload.get('value'))
+            handle_rating(
+                from_id,
+                button_payload.get('value'),
+                button_payload.get('ticket_id'),
+            )
             return _reply('ok')
 
     try:

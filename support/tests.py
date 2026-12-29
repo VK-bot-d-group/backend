@@ -2,11 +2,14 @@
 
 import json
 from io import StringIO
+from unittest.mock import patch
 
 from django.core.management import call_command
 from django.test import TestCase, override_settings
 
 from support.models import Client, Message, Ticket
+from support.services.keyboards import get_rating_keyboard
+from support.services.ticket_rating import RATING_REQUEST_TEXT
 from users.models import User
 
 MANUAL_VK_ID = 1
@@ -222,6 +225,13 @@ class VKCallbackRatingPayloadTests(TestCase):
     Оценка записывается в сервисе, текст кнопки в тикет не попадает.
     """
 
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.patcher = patch('support.services.ticket_rating.VKBotService')
+        cls.patcher.start()
+        cls.addClassCleanup(cls.patcher.stop)
+
     def setUp(self):
         self.vk_id = 12345
         self.client_obj = Client.objects.create(
@@ -232,7 +242,7 @@ class VKCallbackRatingPayloadTests(TestCase):
             status=Ticket.Status.CLOSED,
         )
 
-    def _post_rating(self, value, vk_id=None, payload=None):
+    def _post_rating(self, value, vk_id=None, payload=None, ticket_id=None):
         return self.client.post(
             URL,
             data=json.dumps(
@@ -248,7 +258,15 @@ class VKCallbackRatingPayloadTests(TestCase):
                                 payload
                                 if payload is not None
                                 else json.dumps(
-                                    {'action': 'ticket_rating', 'value': value}
+                                    {
+                                        'action': 'ticket_rating',
+                                        'value': value,
+                                        'ticket_id': (
+                                            self.ticket.pk
+                                            if ticket_id is None
+                                            else ticket_id
+                                        ),
+                                    }
                                 )
                             ),
                         },
@@ -290,12 +308,20 @@ class VKCallbackRatingPayloadTests(TestCase):
         self.ticket.refresh_from_db()
         self.assertEqual(self.ticket.rating, 4)
 
+    def test_rating_payload_with_wrong_ticket_id_ignored(self):
+        """Нажатие с чужим/несуществующим ticket_id ничего не записывает."""
+        r = self._post_rating(5, ticket_id=99999)
+        self.assertEqual(r.status_code, 200)
+
+        self.ticket.refresh_from_db()
+        self.assertIsNone(self.ticket.rating)
+        self.assertEqual(Message.objects.count(), 0)
+
     def test_rating_payload_from_unknown_client_creates_nothing(self):
         r = self._post_rating(5, vk_id=999)
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.content.decode(), 'ok')
 
-        # новый клиент из нажатия оценки не создаётся
         self.assertEqual(Client.objects.count(), 1)
         self.assertEqual(Message.objects.count(), 0)
         self.ticket.refresh_from_db()
@@ -426,3 +452,50 @@ class SeedDbCommandTests(TestCase):
         client_nicknames = list(Client.objects.values_list('nickname', flat=True))
         self.assertEqual(len(operator_usernames), len(set(operator_usernames)))
         self.assertEqual(len(client_nicknames), len(set(client_nicknames)))
+
+
+class TicketCloseRatingKeyboardTests(TestCase):
+    """Отправка клавиатуры оценки при переходе тикета в CLOSED (задача 21)."""
+
+    def setUp(self):
+        self.client_obj = Client.objects.create(vk_id=777, nickname='Гость #777')
+        self.ticket = Ticket.objects.create(client=self.client_obj)
+
+    def test_closing_ticket_sends_rating_keyboard(self):
+        """Закрыли тикет — клиенту отправлена клавиатура оценки."""
+        with patch('support.services.ticket_rating.VKBotService') as mock_service:
+            self.ticket.status = Ticket.Status.CLOSED
+            self.ticket.save()
+
+        mock_service.return_value.send_vk_message.assert_called_once_with(
+            777,
+            RATING_REQUEST_TEXT,
+            keyboard=get_rating_keyboard(self.ticket.pk),
+        )
+
+    def test_saving_open_ticket_does_not_send(self):
+        """Сохранение открытого тикета без смены статуса ничего не шлёт."""
+        with patch('support.services.ticket_rating.VKBotService') as mock_service:
+            self.ticket.save()
+
+        mock_service.return_value.send_vk_message.assert_not_called()
+
+    def test_resaving_closed_ticket_does_not_send_again(self):
+        """Повторное сохранение уже закрытого тикета не шлёт клавиатуру."""
+        with patch('support.services.ticket_rating.VKBotService'):
+            self.ticket.status = Ticket.Status.CLOSED
+            self.ticket.save()
+
+        with patch('support.services.ticket_rating.VKBotService') as mock_service:
+            self.ticket.save()
+
+        mock_service.return_value.send_vk_message.assert_not_called()
+
+    def test_closing_with_rating_already_set_does_not_send(self):
+        """Если оценка проставлена вместе с закрытием — клавиатура не шлётся."""
+        with patch('support.services.ticket_rating.VKBotService') as mock_service:
+            self.ticket.status = Ticket.Status.CLOSED
+            self.ticket.rating = 5
+            self.ticket.save()
+
+        mock_service.return_value.send_vk_message.assert_not_called()
