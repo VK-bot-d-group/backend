@@ -3,27 +3,12 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
+from .client import Client
+
 RATING_VALIDATORS = [
     MinValueValidator(1),
     MaxValueValidator(5),
 ]
-SLICE_OUTPUT_STR_METHOD = 20
-
-
-class Client(models.Model):
-    """Клиент, взаимодействующий с поддержкой через VK."""
-
-    vk_id = models.BigIntegerField(unique=True, verbose_name='ID пользователя')
-    nickname = models.CharField(max_length=128, verbose_name='Никнейм')
-    created_at = models.DateTimeField(auto_now_add=True, verbose_name='Дата создания')
-
-    class Meta:
-        verbose_name = 'Клиент'
-        verbose_name_plural = 'Клиенты'
-        ordering = ('nickname',)
-
-    def __str__(self):
-        return self.nickname[:SLICE_OUTPUT_STR_METHOD]
 
 
 class Ticket(models.Model):
@@ -95,30 +80,3 @@ class Ticket(models.Model):
 
     def __str__(self):
         return f'Обращение #{self.pk} ({self.client})'
-
-
-class Message(models.Model):
-    """Сообщение клиента или оператора внутри обращения."""
-
-    ticket = models.ForeignKey(
-        Ticket,
-        on_delete=models.CASCADE,
-        related_name='messages',
-        verbose_name='Обращение',
-    )
-    text = models.TextField(verbose_name='Текст сообщения')
-    is_from_operator = models.BooleanField(default=False, verbose_name='От оператора')
-    vk_event_id = models.CharField(
-        max_length=255, unique=True, null=True, blank=True, verbose_name='ID события VK'
-    )
-    created_at = models.DateTimeField(
-        auto_now_add=True, verbose_name='Дата отправки сообщения'
-    )
-
-    class Meta:
-        verbose_name = 'Сообщение'
-        verbose_name_plural = 'Сообщения'
-        ordering = ('created_at',)
-
-    def __str__(self):
-        return self.text[:SLICE_OUTPUT_STR_METHOD]
