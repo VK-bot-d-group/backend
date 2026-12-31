@@ -1,16 +1,52 @@
-"""Тесты команды seed_db и VK Callback API."""
+"""Тесты команд seed_db/load_faq и VK Callback API."""
 
 import json
 from io import StringIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from django.core.management import call_command
 from django.test import TestCase, override_settings
 
-from support.models import Client, Message, Ticket
+from support.management.commands.load_faq import PLACEHOLDER_PREFIX
+from support.models import Client, FAQCategory, FAQItem, Message, Ticket
 from users.models import User
 
 MANUAL_VK_ID = 1
 URL = '/api/vk-callback/'
+
+SAMPLE_FAQ = [
+    {
+        'category': 'Общие вопросы',
+        'is_active': True,
+        'items': [
+            {
+                'question': 'Как связаться с оператором?',
+                'answer': 'Нажмите кнопку «Начать диалог».',
+                'keywords': 'оператор, поддержка',
+                'is_published': False,
+            },
+            {
+                'question': 'В какое время работает поддержка?',
+                'answer': 'В рабочие часы.',
+                'keywords': 'время, график',
+                'is_published': False,
+            },
+        ],
+    },
+    {
+        'category': 'Технические вопросы',
+        'is_active': True,
+        'items': [
+            {
+                'question': 'Бот не отвечает, что делать?',
+                'answer': 'Напишите оператору.',
+                'keywords': 'бот, ошибка',
+                'is_published': False,
+            },
+        ],
+    },
+]
 
 
 @override_settings(
@@ -291,3 +327,141 @@ class SeedDbCommandTests(TestCase):
         client_nicknames = list(Client.objects.values_list('nickname', flat=True))
         self.assertEqual(len(operator_usernames), len(set(operator_usernames)))
         self.assertEqual(len(client_nicknames), len(set(client_nicknames)))
+
+
+class FAQModelsTests(TestCase):
+    """Проверки моделей FAQ."""
+
+    def test_defaults_and_relations(self):
+        """Новая категория активна, вопрос скрыт, счётчики нулевые."""
+        category = FAQCategory.objects.create(name='Общие вопросы')
+        item = FAQItem.objects.create(
+            category=category,
+            question='Как задать вопрос?',
+            answer='Напишите в чат.',
+        )
+
+        self.assertTrue(category.is_active)
+        self.assertFalse(item.is_published)
+        self.assertEqual(item.shown_count, 0)
+        self.assertEqual(item.helpful_count, 0)
+        self.assertEqual(item.not_helpful_count, 0)
+        self.assertIn(item, category.items.all())
+
+
+class LoadFaqCommandTests(TestCase):
+    """Проверки команды load_faq."""
+
+    def setUp(self):
+        self.temp_dir = TemporaryDirectory()
+        self.addCleanup(self.temp_dir.cleanup)
+
+    def _write_faq(self, payload=None):
+        path = Path(self.temp_dir.name) / 'faq.json'
+        path.write_text(
+            json.dumps(
+                SAMPLE_FAQ if payload is None else payload,
+                ensure_ascii=False,
+            ),
+            encoding='utf-8',
+        )
+        return str(path)
+
+    def test_load_creates_categories_and_items(self):
+        """load_faq загружает категории и вопросы из JSON."""
+        out = StringIO()
+        call_command('load_faq', self._write_faq(), stdout=out)
+
+        self.assertEqual(FAQCategory.objects.count(), 2)
+        self.assertEqual(FAQItem.objects.count(), 3)
+        self.assertIn('категорий: 2', out.getvalue())
+        self.assertIn('вопросов: 3', out.getvalue())
+
+    def test_repeated_load_does_not_create_duplicates(self):
+        """Повторный запуск не создаёт дубли категорий и вопросов."""
+        path = self._write_faq()
+        call_command('load_faq', path, stdout=StringIO())
+        categories_count = FAQCategory.objects.count()
+        items_count = FAQItem.objects.count()
+
+        call_command('load_faq', path, stdout=StringIO())
+
+        self.assertEqual(FAQCategory.objects.count(), categories_count)
+        self.assertEqual(FAQItem.objects.count(), items_count)
+
+    def test_repeated_load_updates_fields_and_keeps_counters(self):
+        """Повторный запуск обновляет поля из файла и сохраняет счётчики."""
+        first = [
+            {
+                'category': 'Общие вопросы',
+                'is_active': False,
+                'items': [
+                    {
+                        'question': 'Как связаться с оператором?',
+                        'answer': 'Старый ответ',
+                        'keywords': 'старые слова',
+                        'is_published': False,
+                    }
+                ],
+            }
+        ]
+        second = [
+            {
+                'category': 'Общие вопросы',
+                'is_active': True,
+                'items': [
+                    {
+                        'question': 'Как связаться с оператором?',
+                        'answer': 'Новый ответ',
+                        'keywords': 'новые слова',
+                        'is_published': True,
+                    }
+                ],
+            }
+        ]
+        call_command('load_faq', self._write_faq(first), stdout=StringIO())
+        item = FAQItem.objects.get()
+        FAQItem.objects.filter(pk=item.pk).update(shown_count=5)
+
+        call_command('load_faq', self._write_faq(second), stdout=StringIO())
+
+        item.refresh_from_db()
+        category = item.category
+        category.refresh_from_db()
+        self.assertEqual(item.answer, 'Новый ответ')
+        self.assertEqual(item.keywords, 'новые слова')
+        self.assertTrue(item.is_published)
+        self.assertEqual(item.shown_count, 5)
+        self.assertTrue(category.is_active)
+
+    def test_clear_removes_only_placeholders(self):
+        """--clear удаляет только категории и вопросы с меткой заглушки."""
+        real_category = FAQCategory.objects.create(name='Реальная категория')
+        real_item = FAQItem.objects.create(
+            category=real_category,
+            question='Реальный вопрос',
+            answer='Ответ',
+        )
+        placeholder_category = FAQCategory.objects.create(
+            name=f'{PLACEHOLDER_PREFIX} Категория'
+        )
+        placeholder_item = FAQItem.objects.create(
+            category=placeholder_category,
+            question=f'{PLACEHOLDER_PREFIX} Вопрос',
+            answer='Ответ',
+        )
+        nested_placeholder = FAQItem.objects.create(
+            category=real_category,
+            question=f'{PLACEHOLDER_PREFIX} Вопрос в реальной категории',
+            answer='Ответ',
+        )
+
+        call_command('load_faq', '--clear', stdout=StringIO())
+
+        self.assertFalse(
+            FAQCategory.objects.filter(pk=placeholder_category.pk).exists()
+        )
+        self.assertFalse(FAQItem.objects.filter(pk=placeholder_item.pk).exists())
+        self.assertFalse(FAQItem.objects.filter(pk=nested_placeholder.pk).exists())
+        self.assertTrue(FAQCategory.objects.filter(pk=real_category.pk).exists())
+        self.assertTrue(FAQItem.objects.filter(pk=real_item.pk).exists())
