@@ -22,6 +22,7 @@ START_DIALOG_KEY = 'start_dialog'
 INTRODUCE_KEY = 'introduce'
 HIDE_PROFILE_KEY = 'hide_profile'
 FINISH_DIALOG_KEY = 'finish_dialog'
+TICKET_RATING_KEY = 'ticket_rating'
 
 # Метки кнопок (текст для пользователя).
 START_DIALOG_LABEL = 'Начать диалог'
@@ -71,6 +72,28 @@ BUTTONS: dict[str, Button] = {
     ),
 }
 
+# Значения оценки (задача 21): действие у всех кнопок одно — ticket_rating,
+# различаются value; ticket_id подставляется при создании клавиатуры.
+RATING_VALUES: tuple[int, ...] = (1, 2, 3, 4, 5)
+
+
+def make_rating_buttons(ticket_id: int) -> list[Button]:
+    """Создаёт кнопки оценки 1–5 для конкретного обращения.
+
+    ticket_id включается в payload, чтобы нажатие кнопки оценивало именно
+    то обращение, при закрытии которого отправлена клавиатура.
+    """
+    return [
+        make_button(
+            TICKET_RATING_KEY,
+            str(value),
+            VkKeyboardColor.PRIMARY,
+            value=value,
+            ticket_id=ticket_id,
+        )
+        for value in RATING_VALUES
+    ]
+
 
 def get_button(action: str) -> Button:
     """Возвращает описание кнопки по идентификатору действия из словаря BUTTONS."""
@@ -93,6 +116,8 @@ __all__ = [
     'Button',
     'BUTTONS',
     'get_button',
+    'make_rating_buttons',
+    'RATING_VALUES',
     'START_DIALOG',
     'INTRODUCE',
     'HIDE_PROFILE',
@@ -101,6 +126,7 @@ __all__ = [
     'INTRODUCE_KEY',
     'HIDE_PROFILE_KEY',
     'FINISH_DIALOG_KEY',
+    'TICKET_RATING_KEY',
     'START_DIALOG_LABEL',
     'INTRODUCE_LABEL',
     'HIDE_PROFILE_LABEL',
